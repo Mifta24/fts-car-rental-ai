@@ -43,6 +43,11 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(40)->by('ip:'.$request->ip()),
         ]);
 
+        RateLimiter::for('agent-speech', fn (Request $request) => [
+            Limit::perMinute(10)->by('speech-conversation:'.($request->input('customer_token') ?: $request->ip())),
+            Limit::perMinute(30)->by('speech-ip:'.$request->ip()),
+        ]);
+
         // The page polls this every few seconds while staff are answering, so the
         // allowance is per conversation; the address limit is a roomy backstop for
         // many customers behind one connection (a hotel, an office).

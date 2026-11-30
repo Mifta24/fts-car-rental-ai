@@ -13,7 +13,7 @@ use Illuminate\View\View;
 
 class RentalPageController extends Controller
 {
-    private const SUPPORTED_LOCALES = ['id', 'en', 'ja'];
+    private const SUPPORTED_LOCALES = ['id', 'en', 'ja', 'th', 'zh'];
 
     public function __construct(private readonly ReservationHandover $handover) {}
 
@@ -264,7 +264,7 @@ class RentalPageController extends Controller
     private function sceneNarrations(Rental $rental, Collection $services, string $locale): array
     {
         $templates = $this->lines('narration', $locale);
-        $separator = $locale === 'ja' ? '、' : '; ';
+        $separator = in_array($locale, ['ja', 'zh'], true) ? '、' : '; ';
         $time = fn (?string $value) => $value ? substr($value, 0, 5) : null;
 
         $intro = null;
@@ -278,7 +278,7 @@ class RentalPageController extends Controller
             );
         }
 
-        $location = collect([$rental->city, $rental->country])->filter()->implode($locale === 'ja' ? '、' : ', ');
+        $location = collect([$rental->city, $rental->country])->filter()->implode(in_array($locale, ['ja', 'zh'], true) ? '、' : ', ');
         $parts = [str_replace(':rental', $rental->name, $templates['info_welcome'])];
 
         if ($location !== '') {
@@ -303,7 +303,7 @@ class RentalPageController extends Controller
         $templates = $this->lines('narration', $locale);
         $terms = $this->lines('vehicle_terms', $locale);
         $money = fn ($value) => $rental->currency.' '.number_format((float) $value, 0, ',', '.');
-        $sentence = fn (string $text) => preg_match('/[.!?。！？]$/u', $text) ? $text : $text.($locale === 'ja' ? '。' : '.');
+        $sentence = fn (string $text) => preg_match('/[.!?。！？]$/u', $text) ? $text : $text.(in_array($locale, ['ja', 'zh'], true) ? '。' : '.');
 
         if ($vehicles->isEmpty()) {
             return ['vehicles' => null, 'vehicle' => []];

@@ -16,7 +16,7 @@
         <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-                    <tr><th class="px-3 py-2">Name</th><th class="px-3 py-2">English</th><th class="px-3 py-2">日本語</th><th class="px-3 py-2">Price ({{ $rental->currency }})</th><th class="px-3 py-2">Charged</th><th class="px-3 py-2">Active</th><th class="px-3 py-2"></th></tr>
+                    <tr><th class="px-3 py-2">Name</th><th class="px-3 py-2">English</th><th class="px-3 py-2">日本語</th><th class="px-3 py-2">ไทย</th><th class="px-3 py-2">繁體中文</th><th class="px-3 py-2">Price ({{ $rental->currency }})</th><th class="px-3 py-2">Charged</th><th class="px-3 py-2">Active</th><th class="px-3 py-2"></th></tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @foreach ($addons as $addon)
@@ -24,6 +24,8 @@
                             <td class="px-3 py-2"><input form="addon-{{ $addon->id }}" name="name" value="{{ $addon->name }}" required maxlength="120" class="{{ $field }} w-36" @disabled(! $canWrite)></td>
                             <td class="px-3 py-2"><input form="addon-{{ $addon->id }}" name="translations[en][name]" value="{{ $addon->translations['en']['name'] ?? '' }}" maxlength="120" class="{{ $field }} w-32" @disabled(! $canWrite)></td>
                             <td class="px-3 py-2"><input form="addon-{{ $addon->id }}" name="translations[ja][name]" value="{{ $addon->translations['ja']['name'] ?? '' }}" maxlength="120" class="{{ $field }} w-32" @disabled(! $canWrite)></td>
+                            <td class="px-3 py-2"><input form="addon-{{ $addon->id }}" name="translations[th][name]" value="{{ $addon->translations['th']['name'] ?? '' }}" maxlength="120" class="{{ $field }} w-32" @disabled(! $canWrite)></td>
+                            <td class="px-3 py-2"><input form="addon-{{ $addon->id }}" name="translations[zh][name]" value="{{ $addon->translations['zh']['name'] ?? '' }}" maxlength="120" class="{{ $field }} w-32" @disabled(! $canWrite)></td>
                             <td class="px-3 py-2"><input form="addon-{{ $addon->id }}" type="number" name="price" value="{{ (float) $addon->price }}" min="0" step="any" required class="{{ $field }} w-28" @disabled(! $canWrite)></td>
                             <td class="px-3 py-2">
                                 <select form="addon-{{ $addon->id }}" name="charge" class="{{ $field }}" @disabled(! $canWrite)>
@@ -44,13 +46,15 @@
                             <td class="px-3 py-2"><input form="addon-new" name="name" placeholder="New extra" required maxlength="120" class="{{ $field }} w-36"></td>
                             <td class="px-3 py-2"><input form="addon-new" name="translations[en][name]" maxlength="120" class="{{ $field }} w-32"></td>
                             <td class="px-3 py-2"><input form="addon-new" name="translations[ja][name]" maxlength="120" class="{{ $field }} w-32"></td>
+                            <td class="px-3 py-2"><input form="addon-new" name="translations[th][name]" maxlength="120" class="{{ $field }} w-32"></td>
+                            <td class="px-3 py-2"><input form="addon-new" name="translations[zh][name]" maxlength="120" class="{{ $field }} w-32"></td>
                             <td class="px-3 py-2"><input form="addon-new" type="number" name="price" min="0" step="any" required class="{{ $field }} w-28"></td>
                             <td class="px-3 py-2"><select form="addon-new" name="charge" class="{{ $field }}"><option value="per_booking">Per booking</option><option value="per_day">Per day</option></select></td>
                             <td class="px-3 py-2"><input form="addon-new" type="checkbox" name="is_active" value="1" checked aria-label="Active"></td>
                             <td class="px-3 py-2 text-right"><form id="addon-new" method="POST" action="{{ route('admin.addons.store') }}">@csrf<button type="submit" class="rounded-full bg-slate-900 px-3 py-1 text-sm font-medium text-white hover:bg-slate-700">Add</button></form></td>
                         </tr>
                     @elseif ($addons->isEmpty())
-                        <tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">No extras yet.</td></tr>
+                        <tr><td colspan="9" class="px-4 py-6 text-center text-slate-400">No extras yet.</td></tr>
                     @endif
                 </tbody>
             </table>

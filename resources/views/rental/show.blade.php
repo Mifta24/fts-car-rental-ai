@@ -3,7 +3,7 @@
 @section('content')
     @php
         $tileLabels = ['vehicles' => $labels['menu_vehicles'], 'services' => $labels['menu_services'], 'info' => $labels['menu_policies'], 'reservation' => $showroom['start_booking'], 'staff' => $labels['menu_staff']];
-        $intro = $showroom['welcome'].($locale === 'ja' ? '' : ' ').$showroom['showroom'].($locale === 'ja' ? '。' : '. ').$showroom['intro'];
+        $intro = $showroom['welcome'].(in_array($locale, ['ja', 'zh'], true) ? '' : ' ').$showroom['showroom'].(in_array($locale, ['ja', 'zh'], true) ? '。' : '. ').$showroom['intro'];
     @endphp
 
     <section class="hero" aria-labelledby="hero-title">

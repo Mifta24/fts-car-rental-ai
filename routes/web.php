@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\VehicleController;
 use App\Http\Controllers\Admin\VehicleInventoryController;
 use App\Http\Controllers\Admin\VehicleMaintenanceController;
 use App\Http\Controllers\AgentChatController;
+use App\Http\Controllers\AgentSpeechController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\RentalPageController;
@@ -108,5 +109,6 @@ Route::prefix('{rentalSlug}')->group(function () {
         Route::post('start', [AgentChatController::class, 'start'])->middleware('throttle:agent-start')->name('start');
         Route::post('message', [AgentChatController::class, 'message'])->middleware('throttle:agent-message')->name('message');
         Route::get('history', [AgentChatController::class, 'history'])->middleware('throttle:agent-history')->name('history');
+        Route::post('speech', [AgentSpeechController::class, 'speak'])->middleware('throttle:agent-speech')->name('speech');
     });
 });

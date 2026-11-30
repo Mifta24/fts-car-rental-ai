@@ -53,6 +53,8 @@ class ContentGuard
         'id' => 'Maaf, saya tidak bisa membantu dengan hal itu. Saya siap membantu soal mobil, layanan, reservasi sewa, atau menghubungkan Anda dengan tim rental.',
         'en' => 'Sorry, I cannot help with that. I am happy to help with cars, services, rental reservations, or connecting you with our rental team.',
         'ja' => '申し訳ございませんが、そのご依頼にはお応えできません。お車、サービス、レンタルのご予約、スタッフへのご連絡でしたらお手伝いいたします。',
+        'th' => 'ขออภัยครับ ผมไม่สามารถช่วยเรื่องนั้นได้ แต่ยินดีช่วยเรื่องรถเช่า บริการต่างๆ การจองรถ หรือประสานงานกับทีมงานของเราครับ',
+        'zh' => '很抱歉，這件事我無法協助。若是租車、相關服務、預約租車，或需要為您聯繫我們的租車團隊，我很樂意為您服務。',
     ];
 
     /**
@@ -87,8 +89,17 @@ class ContentGuard
      */
     public function detectLocale(string $text, string $fallback): string
     {
-        if (preg_match('/[\p{Hiragana}\p{Katakana}\p{Han}]/u', $text) === 1) {
+        if (preg_match('/[\p{Hiragana}\p{Katakana}]/u', $text) === 1) {
             return 'ja';
+        }
+
+        if (preg_match('/\p{Thai}/u', $text) === 1) {
+            return 'th';
+        }
+
+        // Han characters without any kana: Traditional Chinese (Taiwan).
+        if (preg_match('/\p{Han}/u', $text) === 1) {
+            return 'zh';
         }
 
         $words = preg_split('/[^\p{L}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];

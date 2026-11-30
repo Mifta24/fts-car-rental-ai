@@ -399,7 +399,7 @@ class AgentService
             return $history;
         }
 
-        $language = ['id' => 'Bahasa Indonesia', 'en' => 'English', 'ja' => 'Japanese (日本語)'][$this->contentGuard->detectLocale($history[$last]['content'], $fallbackLocale)];
+        $language = ['id' => 'Bahasa Indonesia', 'en' => 'English', 'ja' => 'Japanese (日本語)', 'th' => 'Thai (ภาษาไทย)', 'zh' => 'Traditional Chinese for Taiwan (繁體中文)'][$this->contentGuard->detectLocale($history[$last]['content'], $fallbackLocale)];
 
         $history[$last]['content'] .= $this->prompt->scopeReminder($rental, $language);
 

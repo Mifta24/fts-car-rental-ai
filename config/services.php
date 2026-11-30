@@ -41,4 +41,17 @@ return [
         'model' => env('LOCAL_LLM_MODEL'),
     ],
 
+    // Optional cloud voice for the agent (OpenAI-compatible POST {base_url}/audio/speech).
+    // Off by default: the chat and narrator then use the customer's own device voice, which is free.
+    'tts' => [
+        'enabled' => (bool) env('TTS_ENABLED', false),
+        'base_url' => env('TTS_BASE_URL', 'https://api.openai.com/v1'),
+        'api_key' => env('TTS_API_KEY'),
+        'model' => env('TTS_MODEL', 'gpt-4o-mini-tts'),
+        'voice' => env('TTS_VOICE', 'nova'),
+        'max_chars' => (int) env('TTS_MAX_CHARS', 600),
+        // Hard stop on spend: audio generated per day (cached repeats are free). 0 = no cap.
+        'daily_limit' => (int) env('TTS_DAILY_LIMIT', 400),
+    ],
+
 ];

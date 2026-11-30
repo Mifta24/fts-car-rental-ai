@@ -59,6 +59,8 @@ class AddonController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'translations.en.name' => ['nullable', 'string', 'max:120'],
             'translations.ja.name' => ['nullable', 'string', 'max:120'],
+            'translations.th.name' => ['nullable', 'string', 'max:120'],
+            'translations.zh.name' => ['nullable', 'string', 'max:120'],
             'price' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'charge' => ['required', Rule::in(RentalAddon::CHARGES)],
             'sort_order' => ['nullable', 'integer', 'min:0'],
@@ -69,6 +71,8 @@ class AddonController extends Controller
             'translations' => [
                 'en' => ['name' => $data['translations']['en']['name'] ?? null],
                 'ja' => ['name' => $data['translations']['ja']['name'] ?? null],
+                'th' => ['name' => $data['translations']['th']['name'] ?? null],
+                'zh' => ['name' => $data['translations']['zh']['name'] ?? null],
             ],
             'price' => $data['price'],
             'charge' => $data['charge'],

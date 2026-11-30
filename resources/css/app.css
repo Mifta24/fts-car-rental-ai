@@ -757,3 +757,21 @@ body.stage-opening { grid-template-rows: var(--top) minmax(0, 1fr); background: 
 @media (min-width: 861px) {
     .stage-cta { display: inline-flex; }
 }
+
+/* Voice: header mic (navigation), chat mic / read-aloud / call buttons, spoken-feedback toast. */
+.nav-mic { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface-2); color: var(--text); cursor: pointer; transition: background .2s, border-color .2s; }
+.nav-mic[hidden] { display: none; }
+.nav-mic:hover { border-color: var(--lime); }
+.nav-mic.is-listening { border-color: #c4574f; background: #c4574f; color: #fff; animation: mic-pulse 1.4s ease-out infinite; }
+.voicenav-toast { position: fixed; z-index: 60; top: 72px; left: 50%; transform: translate(-50%, -8px); max-width: min(90vw, 460px); margin: 0; padding: 9px 18px; border-radius: 999px; background: #000c; border: 1px solid var(--line-2); color: #fff; font-size: 13px; font-weight: 600; text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+.voicenav-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+@keyframes mic-pulse { 0% { box-shadow: 0 0 0 0 #c4574f66; } 70% { box-shadow: 0 0 0 10px #c4574f00; } 100% { box-shadow: 0 0 0 0 #c4574f00; } }
+.chat-bar .chat-mic, .chat-bar .chat-call, .chat-bar .chat-voice { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface-2); color: var(--text); cursor: pointer; }
+.chat-bar .chat-mic[hidden], .chat-bar .chat-call[hidden], .chat-bar .chat-voice[hidden] { display: none; }
+.chat-bar .chat-mic:hover:not(:disabled):not(.is-listening), .chat-bar .chat-call:hover:not(:disabled):not(.is-calling), .chat-bar .chat-voice:hover:not(:disabled):not(.is-on) { background: var(--surface-3); }
+.chat-bar .chat-mic:disabled, .chat-bar .chat-call:disabled, .chat-bar .chat-voice:disabled { opacity: .45; cursor: not-allowed; }
+.chat-bar .chat-mic.is-listening { border-color: #c4574f; background: #c4574f; color: #fff; animation: mic-pulse 1.4s ease-out infinite; }
+.chat-bar .chat-call.is-calling { border-color: #3f9b6a; background: #3f9b6a; color: #fff; animation: mic-pulse 1.4s ease-out infinite; }
+.chat-bar .chat-voice.is-on { border-color: var(--lime); background: var(--lime); color: var(--lime-ink); }
+.chat-bar .chat-voice.is-speaking { animation: mic-pulse 1.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .nav-mic.is-listening, .chat-bar .chat-mic.is-listening, .chat-bar .chat-call.is-calling, .chat-bar .chat-voice.is-speaking { animation: none; } .voicenav-toast { transition: none; } }

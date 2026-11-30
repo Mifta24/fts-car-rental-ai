@@ -1,3 +1,6 @@
+import { canSpeakLocale, speak as sayAloud, stop as stopVoice, unlock as unlockVoice } from './voice';
+import { interpret as interpretNav, decisiveAction, earlyDelay, perform as performNav } from './voice-nav';
+
 /**
  * AI Rental Agent chat panel. Vanilla JS, no framework: sends customer messages to
  * the Laravel backend and renders both plain text and the structured
@@ -50,13 +53,27 @@ function initAgent() {
             error: root.dataset.labelError,
             slow: root.dataset.labelSlow,
             retry: root.dataset.labelRetry,
+            mic: root.dataset.labelMic,
+            micListening: root.dataset.labelMicListening,
+            micDenied: root.dataset.labelMicDenied,
+            micNoSpeech: root.dataset.labelMicNospeech,
+            voice: root.dataset.labelVoice,
+            voiceOn: root.dataset.labelVoiceOn,
+            call: root.dataset.labelCall,
+            callOn: root.dataset.labelCallOn,
+            callEnded: root.dataset.labelCallEnded,
         },
     };
+
+    const speechLocales = { id: 'id-ID', en: 'en-US', ja: 'ja-JP', th: 'th-TH', zh: 'zh-TW' };
 
     const messagesEl = root.querySelector('[data-messages]');
     const formEl = root.querySelector('[data-chat-form]');
     const inputEl = root.querySelector('[data-chat-input]');
     const submitEl = root.querySelector('[data-chat-submit]');
+    const micEl = root.querySelector('[data-chat-mic]');
+    const voiceEl = root.querySelector('[data-chat-voice]');
+    const callEl = root.querySelector('[data-chat-call]');
     const statusBanner = root.querySelector('[data-status-banner]');
     const chatStatus = root.querySelector('[data-chat-status]');
     const thinkingIndicator = root.querySelector('[data-thinking-indicator]');
@@ -164,6 +181,9 @@ function initAgent() {
 
     function finishClosePanel({ restoreFocus = true } = {}) {
         isOpen = false;
+        endCall();
+        stopListening({ discard: true });
+        stopReading();
         syncPanelState();
         hideDraftDialog();
         if (restoreFocus) launcher?.focus();
@@ -208,7 +228,7 @@ function initAgent() {
 
     function money(value) {
         const n = Number(value) || 0;
-        const numberLocale = config.locale === 'ja' ? 'ja-JP' : config.locale === 'en' ? 'en-US' : 'id-ID';
+        const numberLocale = config.locale === 'ja' ? 'ja-JP' : config.locale === 'en' ? 'en-US' : 'id-ID'; // th and zh use the same grouping as id, matching the server-rendered prices
         return `${config.currency} ${new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0 }).format(n)}`;
     }
 
@@ -579,6 +599,10 @@ function initAgent() {
         const disabled = busy || !ready || handedOver;
         inputEl.disabled = disabled;
         submitEl.disabled = disabled;
+        if (micEl) micEl.disabled = disabled;
+        if (voiceEl) voiceEl.disabled = !ready;
+        if (callEl) callEl.disabled = !ready || handedOver;
+        if (disabled) stopListening({ discard: true });
         if (launcher) launcher.disabled = busy || !ready;
         if (newChatButton) newChatButton.disabled = busy || !ready;
         document.querySelectorAll('[data-ask-form] input, [data-ask-form] button').forEach((el) => { el.disabled = disabled; });
@@ -595,6 +619,7 @@ function initAgent() {
 
     function showHandedOverBanner() {
         handedOver = true;
+        endCall({ quiet: true });
         statusBanner.textContent = config.labels.handedOver;
         statusBanner.classList.remove('hidden');
         setChatStatus(config.labels.statusWaiting, 'waiting');
@@ -854,8 +879,9 @@ function initAgent() {
         throw error;
     }
 
-    async function sendMessage(text, { retry = false } = {}) {
+    async function sendMessage(text, { retry = false, spoken = false } = {}) {
         if (!text.trim() || handedOver || busy || !ready) return;
+        stopReading();
 
         const customerToken = localStorage.getItem(config.storageKey);
         if (!customerToken) return;
@@ -874,6 +900,15 @@ function initAgent() {
             } else {
                 renderMessage(data.message, true);
                 knownMessageCount += 2; // the customer message just sent + the reply just rendered
+                if (inCall) {
+                    // In a call the agent always answers aloud, then the mic opens again by itself.
+                    lastActivity = Date.now();
+                    if (data.status === 'handed_over') endCall({ quiet: true });
+                    else if (data.message.content) readAloud(data.message.content, continueCall);
+                    else continueCall();
+                } else if (voiceReplies || spoken) {
+                    readAloud(data.message.content);
+                }
                 if (data.status === 'handed_over') {
                     showHandedOverBanner();
                 }
@@ -883,6 +918,7 @@ function initAgent() {
             window.rentalSound?.play('incoming');
         } catch (err) {
             messagesEl.appendChild(errorCard(text, err));
+            endCall({ quiet: true });
         } finally {
             setBusy(false);
             scrollToBottom();
@@ -971,8 +1007,311 @@ function initAgent() {
 
     newChatButton?.addEventListener('click', startNewChat);
 
+
+    // Voice input: the browser's speech recognition turns what the customer says
+    // into text, which then goes through the same path as a typed message.
+    // The button stays hidden where the browser has no speech recognition.
+    const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let micFailure = null;
+    let micDiscard = false;
+
+    function setListening(value) {
+        micEl.classList.toggle('is-listening', value);
+        micEl.setAttribute('aria-pressed', String(value));
+        const label = value ? config.labels.micListening : config.labels.mic;
+        micEl.setAttribute('aria-label', label);
+        micEl.title = label;
+        inputEl.placeholder = value ? config.labels.micListening : config.labels.placeholder;
+    }
+
+    function stopListening({ discard = false } = {}) {
+        micDiscard = discard;
+        if (discard) recognition?.abort();
+        else recognition?.stop();
+    }
+
+    function startListening() {
+        if (!SpeechRecognitionClass || recognition || !ready || busy || handedOver) return;
+
+        stopReading();
+        window.dispatchEvent(new CustomEvent('agent:chat-mic-start'));
+
+        const session = new SpeechRecognitionClass();
+        const startedAt = Date.now();
+        let transcript = '';
+        micFailure = null;
+        micDiscard = false;
+        session.lang = speechLocales[config.locale] || 'en-US';
+        session.interimResults = true;
+        session.continuous = false;
+        session.maxAlternatives = 1;
+
+        let earlyTimer = null;
+        session.onresult = (event) => {
+            transcript = Array.from(event.results).map((result) => result[0].transcript).join('').trim();
+            inputEl.value = transcript;
+
+            // A clear menu/language command is acted on as soon as it is recognised, without the silence timeout.
+            window.clearTimeout(earlyTimer);
+            const finished = Array.from(event.results).every((result) => result.isFinal !== false);
+            if (finished || !decisiveAction(transcript)) return;
+
+            earlyTimer = window.setTimeout(() => {
+                if (recognition !== session || busy || handedOver) return;
+                const hint = document.querySelector('[data-nav-mic]')?.dataset ?? {};
+                if (!performNav(decisiveAction(transcript), { opening: hint.opening, here: hint.here })) return;
+
+                micDiscard = true;
+                inputEl.value = '';
+                stopReading();
+                session.abort();
+                if (inCall) continueCall();
+            }, earlyDelay(transcript));
+        };
+        session.onerror = (event) => {
+            micFailure = event.error;
+        };
+        session.onend = () => {
+            window.clearTimeout(earlyTimer);
+            recognition = null;
+            setListening(false);
+
+            if (micDiscard) return;
+
+            if (micFailure === 'not-allowed' || micFailure === 'service-not-allowed') {
+                endCall({ quiet: true });
+                setChatStatus(config.labels.micDenied, 'error');
+            } else if (!transcript && micFailure === 'aborted' && inCall) {
+                // The browser cut the mic short (another recognition started, or the voice began): a call never stays dead.
+                continueCall();
+            } else if (!transcript && micFailure !== 'aborted') {
+                if (inCall) {
+                    // Nobody spoke. The mic stays on for a natural conversation, but never open for nothing:
+                    // hang up after two minutes of silence, or when the browser keeps refusing to listen.
+                    fastFails = Date.now() - startedAt < 1500 ? fastFails + 1 : 0;
+                    if (fastFails >= 3 || Date.now() - lastActivity >= CALL_IDLE_MS) endCall();
+                    else continueCall();
+                } else {
+                    setChatStatus(config.labels.micNoSpeech, 'error');
+                }
+            } else if (transcript && !busy && !handedOver) {
+                fastFails = 0;
+                lastActivity = Date.now();
+                inputEl.value = '';
+
+                if (handleVoiceCommand(transcript)) {
+                    // A menu or language switch: done right here, no round trip to the AI.
+                    if (inCall) continueCall();
+                } else {
+                    sendMessage(transcript, { spoken: true });
+                }
+            }
+        };
+
+        recognition = session;
+        setListening(true);
+        try {
+            session.start();
+        } catch {
+            recognition = null;
+            setListening(false);
+        }
+    }
+
+    function toggleMic() {
+        unlockVoice(); // a tap now lets the spoken answer start later on iPhone
+        if (recognition) stopListening();
+        else startListening();
+    }
+
+    if (micEl && SpeechRecognitionClass) {
+        micEl.hidden = false;
+        micEl.addEventListener('click', toggleMic);
+    }
+
+    // Voice replies: the agent reads its answers aloud (device voice, or the site's cloud voice when switched on).
+    // Off by default and remembered per browser; when the customer speaks with the mic the answer is read once regardless.
+    const voiceStorageKey = 'rental_voice_reply';
+    const voiceLocale = speechLocales[config.locale] || 'en-US';
+    let voiceReplies = false;
+    try {
+        voiceReplies = localStorage.getItem(voiceStorageKey) === 'on';
+    } catch {
+        voiceReplies = false;
+    }
+
+    function stopReading() {
+        stopVoice();
+        voiceEl?.classList.remove('is-speaking');
+    }
+
+    function readAloud(text, then) {
+        if (!text || !isOpen) return;
+
+        sayAloud(text, {
+            lang: voiceLocale,
+            preference: 'female',
+            onstart: () => voiceEl?.classList.add('is-speaking'),
+            onend: () => {
+                voiceEl?.classList.remove('is-speaking');
+                lastActivity = Date.now();
+                then?.();
+            },
+        });
+    }
+
+    // Voice call: one tap, then talk. The agent greets, listens, answers aloud and listens again,
+    // until the customer hangs up (tap again), closes the chat, or two minutes pass in silence.
+    let inCall = false;
+    let lastActivity = Date.now();
+    let fastFails = 0;
+    const CALL_IDLE_MS = 120000;
+    const HANDSFREE_KEY = 'rental_handsfree';
+
+    function handleVoiceCommand(text) {
+        // Switching menu or language by voice works from the chat and the call too, even mid-conversation.
+        const navigation = interpretNav(text);
+        if (navigation && (navigation.type === 'menu' || navigation.type === 'lang')) {
+            const hint = document.querySelector('[data-nav-mic]')?.dataset ?? {};
+            if (performNav(navigation, { opening: hint.opening, here: hint.here })) {
+                stopReading();
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    function renderCallButton() {
+        if (!callEl) return;
+
+        const label = inCall ? config.labels.callOn : config.labels.call;
+        callEl.classList.toggle('is-calling', inCall);
+        callEl.setAttribute('aria-pressed', String(inCall));
+        callEl.setAttribute('aria-label', label);
+        callEl.title = label;
+    }
+
+    function continueCall() {
+        if (!inCall) return;
+        window.setTimeout(() => {
+            if (inCall && !busy && !recognition) startListening();
+        }, 350);
+    }
+
+    function endCall({ quiet = false } = {}) {
+        if (!inCall) return;
+
+        inCall = false;
+        try {
+            sessionStorage.removeItem(HANDSFREE_KEY);
+        } catch {
+            // the flag is only a convenience
+        }
+        stopListening({ discard: true });
+        stopReading();
+        renderCallButton();
+        if (!quiet) setChatStatus(config.labels.callEnded, 'sent');
+    }
+
+    function startCall({ resume = false } = {}) {
+        if (inCall || !ready || busy || handedOver || !SpeechRecognitionClass) return;
+
+        unlockVoice();
+        openPanel();
+        inCall = true;
+        lastActivity = Date.now();
+        fastFails = 0;
+        setChatStatus('', '');
+        renderCallButton();
+        try {
+            sessionStorage.setItem(HANDSFREE_KEY, 'on');
+        } catch {
+            // the flag is only a convenience
+        }
+
+        // The greeting is the chat's own intro line; when resuming on another page, or with nothing to say, the mic simply opens.
+        if (!resume && knownMessageCount === 0 && config.labels.intro) readAloud(config.labels.intro, continueCall);
+        else startListening();
+    }
+
+    function toggleCall() {
+        if (inCall) endCall();
+        else startCall();
+    }
+
+    // The mic should never keep listening in a hidden tab: pause there, carry on when the customer comes back.
+    document.addEventListener('visibilitychange', () => {
+        if (!inCall) return;
+        if (document.hidden) {
+            stopListening({ discard: true });
+            stopReading();
+        } else {
+            lastActivity = Date.now();
+            continueCall();
+        }
+    });
+
+    // Moving to another page in the same visit: pick the conversation up again, but only where the browser
+    // already allows the microphone (a first visit always needs one tap).
+    async function resumeCall() {
+        let wanted = false;
+        try {
+            wanted = sessionStorage.getItem(HANDSFREE_KEY) === 'on';
+        } catch {
+            wanted = false;
+        }
+        if (!wanted || !SpeechRecognitionClass || !navigator.permissions?.query) return;
+
+        try {
+            const status = await navigator.permissions.query({ name: 'microphone' });
+            if (status.state === 'granted') startCall({ resume: true });
+        } catch {
+            // no permission API (Safari): the customer taps again
+        }
+    }
+
+    if (callEl && SpeechRecognitionClass) {
+        // A call without a voice to answer would be silent: show the button only where the language can be spoken.
+        canSpeakLocale(speechLocales[config.locale] || 'en-US').then((possible) => {
+            callEl.hidden = !possible;
+        });
+        renderCallButton();
+        callEl.addEventListener('click', toggleCall);
+    }
+
+    function renderVoiceButton() {
+        if (!voiceEl) return;
+
+        const label = voiceReplies ? config.labels.voiceOn : config.labels.voice;
+        voiceEl.classList.toggle('is-on', voiceReplies);
+        voiceEl.setAttribute('aria-pressed', String(voiceReplies));
+        voiceEl.setAttribute('aria-label', label);
+        voiceEl.title = label;
+    }
+
+    if (voiceEl) {
+        canSpeakLocale(voiceLocale).then((possible) => {
+            voiceEl.hidden = !possible;
+            renderVoiceButton();
+        });
+        voiceEl.addEventListener('click', () => {
+            voiceReplies = !voiceReplies;
+            try {
+                localStorage.setItem(voiceStorageKey, voiceReplies ? 'on' : 'off');
+            } catch {
+                // remembering the choice is best effort
+            }
+            renderVoiceButton();
+            if (voiceReplies) unlockVoice();
+            else stopReading();
+        });
+    }
+
     formEl.addEventListener('submit', (event) => {
         event.preventDefault();
+        unlockVoice();
         if (!ready || busy || handedOver || !inputEl.value.trim()) return;
         const text = inputEl.value;
         inputEl.value = '';
@@ -1000,6 +1339,14 @@ function initAgent() {
     // A menu pick in the same scene: the agent answers right where the customer stands.
     window.addEventListener('agent:ask', (event) => sendMessage(event.detail.message));
 
+    // Voice navigation (header mic): anything that is not a menu command goes to the agent, answered aloud.
+    window.addEventListener('agent:voice-ask', (event) => {
+        unlockVoice();
+        if (!ready || busy || handedOver) return;
+        openPanel();
+        sendMessage(event.detail.message, { spoken: true });
+    });
+
     setBusy(true);
     boot().then(() => {
         ready = true;
@@ -1015,6 +1362,7 @@ function initAgent() {
         // let the new scene settle for a beat, then carry on the conversation.
         const topic = window.takePendingAgentTopic?.();
         if (topic && ready) window.setTimeout(() => sendMessage(topic), 650);
+        if (ready) resumeCall();
     });
 }
 

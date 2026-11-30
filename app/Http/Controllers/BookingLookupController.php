@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
  */
 class BookingLookupController extends Controller
 {
-    private const SUPPORTED_LOCALES = ['id', 'en', 'ja'];
+    private const SUPPORTED_LOCALES = ['id', 'en', 'ja', 'th', 'zh'];
 
     public function __construct(
         private readonly ReservationService $reservations,

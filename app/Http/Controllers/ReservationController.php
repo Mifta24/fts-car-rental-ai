@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 class ReservationController extends Controller
 {
-    private const SUPPORTED_LOCALES = ['id', 'en', 'ja'];
+    private const SUPPORTED_LOCALES = ['id', 'en', 'ja', 'th', 'zh'];
 
     private const PHONE_PATTERN = '/^\+?[0-9\s\-().]{6,20}$/';
 

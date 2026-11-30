@@ -19,7 +19,7 @@
     ])->filter()->implode('; ');
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', $locale) }}">
+<html lang="{{ $locale === 'zh' ? 'zh-TW' : str_replace('_', '-', $locale) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -34,14 +34,14 @@
     <div class="stage-bg" aria-hidden="true"></div>
 
     <header class="stage-top">
-        <a href="{{ $navItems['home'][1] }}" class="brand">
+        <a href="{{ $navItems['home'][1] }}" class="brand" data-menu-key="home">
             <span class="rental-monogram" aria-hidden="true">{{ mb_substr($rental->name, 0, 1) }}</span>
             <span class="brand-text"><strong>{{ $rental->name }}</strong><small>{{ $rental->city }}</small></span>
         </a>
 
         <nav class="stage-nav" aria-label="{{ $site['nav_label'] }}">
             @foreach ($navItems as $key => [$label, $href, $icon])
-                <a href="{{ $href }}" class="stage-nav-link" data-nav="{{ $key }}" @if($key === $navScene) aria-current="page" @endif>
+                <a href="{{ $href }}" class="stage-nav-link" data-nav="{{ $key }}" data-menu-key="{{ $navItems[$key][2] }}" @if($key === $navScene) aria-current="page" @endif>
                     <x-menu-icon :name="$icon" width="18" height="18" /><span>{{ $label }}</span>
                 </a>
             @endforeach
@@ -49,9 +49,15 @@
 
         <div class="stage-tools">
             <x-sound-toggle :on="$showroom['sound_on']" :off="$showroom['sound_off']" />
+            <button type="button" class="nav-mic" data-nav-mic hidden aria-pressed="false"
+                data-label="{{ $showroom['nav_mic'] }}" data-label-on="{{ $showroom['nav_mic_on'] }}"
+                data-opening="{{ $showroom['nav_opening'] }}" data-here="{{ $showroom['nav_here'] }}" data-hint="{{ $showroom['nav_hint'] }}"
+                aria-label="{{ $showroom['nav_mic'] }}" title="{{ $showroom['nav_mic'] }}">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            </button>
             <nav aria-label="Language" class="lang-switch">
                 @foreach ($supportedLocales as $code)
-                    <a href="?lang={{ $code }}" lang="{{ $code }}" aria-label="{{ ['id' => 'Bahasa Indonesia', 'en' => 'English', 'ja' => '日本語'][$code] }}" @if($code === $locale) aria-current="true" @endif>{{ $code }}</a>
+                    <a href="?lang={{ $code }}" lang="{{ $code }}" aria-label="{{ ['id' => 'Bahasa Indonesia', 'en' => 'English', 'ja' => '日本語', 'th' => 'ภาษาไทย', 'zh' => '繁體中文'][$code] }}" @if($code === $locale) aria-current="true" @endif>{{ $code }}</a>
                 @endforeach
             </nav>
             <a href="{{ $navItems['contact'][1] }}" class="btn btn-primary btn-sm stage-cta">{{ $navItems['contact'][0] }}</a>

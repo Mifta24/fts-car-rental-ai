@@ -8,7 +8,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('agent:chat {rental? : Rental slug} {--locale=id : id|en|ja}')]
+#[Signature('agent:chat {rental? : Rental slug} {--locale=id : id|en|ja|th|zh}')]
 #[Description('Talk to the AI Rental Agent for a rental from the terminal, for testing the tool-calling loop before the web UI exists.')]
 class AgentChatCommand extends Command
 {

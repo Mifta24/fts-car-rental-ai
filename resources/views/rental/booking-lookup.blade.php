@@ -27,8 +27,8 @@
                     <div><dt>{{ $lines['reference'] }}</dt><dd>{{ $booking->reference }}</dd></div>
                     <div><dt>{{ $lines['status'] }}</dt><dd>{{ $lines['statuses'][$booking->status] ?? $booking->status }}</dd></div>
                     <div><dt>{{ $lines['vehicle'] }}</dt><dd>{{ $booking->vehicle->translatedName($locale) }}</dd></div>
-                    <div><dt>{{ $lines['pickup'] }}</dt><dd>{{ $booking->pickup_date->locale($locale)->translatedFormat('j F Y') }}</dd></div>
-                    <div><dt>{{ $lines['return_'] }}</dt><dd>{{ $booking->return_date->locale($locale)->translatedFormat('j F Y') }}</dd></div>
+                    <div><dt>{{ $lines['pickup'] }}</dt><dd>{{ $booking->pickup_date->locale($locale === 'zh' ? 'zh_TW' : $locale)->translatedFormat($locale === 'zh' ? 'Y年n月j日' : 'j F Y') }}</dd></div>
+                    <div><dt>{{ $lines['return_'] }}</dt><dd>{{ $booking->return_date->locale($locale === 'zh' ? 'zh_TW' : $locale)->translatedFormat($locale === 'zh' ? 'Y年n月j日' : 'j F Y') }}</dd></div>
                     <div><dt>{{ $lines['passengers'] }}</dt><dd>{{ $booking->passengers }}</dd></div>
                     <div><dt>{{ $lines['units'] }}</dt><dd>{{ $booking->unit_count }}</dd></div>
                     <div><dt>{{ $lines['driver'] }}</dt><dd>{{ $booking->with_driver ? $lines['with_driver'] : $lines['self_drive'] }}</dd></div>

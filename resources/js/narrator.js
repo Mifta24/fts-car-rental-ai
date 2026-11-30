@@ -1,7 +1,9 @@
+import { canSpeakLocale, speak as say, stop as stopVoice, unlock } from './voice';
+
 /**
  * The AI agent introducing a scene: types the intro like speech, animates
  * the avatar and sound bars while "speaking", and can read it aloud with the
- * browser's speech synthesis when the customer asks (never automatically).
+ * browser's speech synthesis (or the site's cloud voice, see voice.js) when the customer asks (never automatically).
  * The full text is always in the DOM for screen readers and no-JS visitors.
  */
 function initNarrators() {
@@ -9,63 +11,8 @@ function initNarrators() {
     if (!narrators.length) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
     const played = new Set();
     const states = new Map();
-    const voicesReady = canSpeak ? new Promise((resolve) => {
-        const finish = (allowEmpty = false) => {
-            if (window.speechSynthesis.getVoices().length || allowEmpty) {
-                window.speechSynthesis.removeEventListener('voiceschanged', finish);
-                resolve();
-            }
-        };
-
-        window.speechSynthesis.addEventListener('voiceschanged', finish);
-        finish();
-        window.setTimeout(() => finish(true), 800);
-    }) : Promise.resolve();
-
-    function voicesForLocale(lang) {
-        const requested = lang.toLowerCase();
-        const language = requested.split('-')[0];
-
-        return window.speechSynthesis.getVoices()
-            .filter((voice) => voice.lang?.toLowerCase().startsWith(language))
-            .sort((first, second) => {
-                const firstExact = first.lang.toLowerCase() === requested ? 1 : 0;
-                const secondExact = second.lang.toLowerCase() === requested ? 1 : 0;
-
-                return secondExact - firstExact;
-            });
-    }
-
-    const femaleNames = /\b(kyoko|ayumi|haruka|nanami|mizuki|yuna|sachiko|eiko|akari|hina|mai|damayanti|gadis|samantha|karen|victoria|susan|zira|jenny|aria|fiona|moira|tessa|veena|allison|ava|joanna|kendra|kimberly|salli|ivy|emma|amy|siti|female|woman|girl|perempuan|wanita)\b/i;
-    const maleNames = /\b(otoya|ichiro|takumi|keita|daniel|alex|fred|aaron|david|mark|george|guy|ryan|eric|andika|ardi|rizwan|reed|rocko|eddy|evan|tom|oliver|thomas|arthur|matthew|joey|justin|brian|christopher|male|man|pria|laki)\b/i;
-    const voiceName = (voice) => `${voice.name} ${voice.voiceURI || ''}`;
-
-    function maleVoiceName(voice) {
-        return maleNames.test(voiceName(voice)) && !femaleNames.test(voiceName(voice));
-    }
-
-    function chooseVoice(element) {
-        const lang = element.dataset.lang;
-        const voices = voicesForLocale(lang);
-        if (!voices.length) return null;
-
-        return voices
-            .map((voice, index) => {
-                const name = voiceName(voice);
-                let score = (voice.lang.toLowerCase() === lang.toLowerCase() ? 30 : 0) + (voice.localService ? 4 : 0) - index;
-
-                if (element.dataset.voicePreference === 'male') {
-                    if (maleNames.test(name)) score += 100;
-                    if (femaleNames.test(name)) score -= 100;
-                }
-
-                return { voice, score };
-            })
-            .sort((first, second) => second.score - first.score)[0].voice;
-    }
 
     const fullText = (element) => element.querySelector('[data-narrator-text]').dataset.text;
     const isVisible = (element) => element.getClientRects().length > 0;
@@ -112,7 +59,7 @@ function initNarrators() {
         if (!state?.speaking) return;
 
         state.speaking = false;
-        if (canSpeak) window.speechSynthesis.cancel();
+        stopVoice();
         const button = element.querySelector('[data-narrator-listen]');
         button.textContent = element.dataset.listenLabel;
         if (!state.timer) element.classList.remove('is-speaking');
@@ -165,7 +112,7 @@ function initNarrators() {
         else type(element);
     }
 
-    async function speak(element) {
+    function speak(element) {
         const state = states.get(element);
         const button = element.querySelector('[data-narrator-listen]');
 
@@ -174,28 +121,22 @@ function initNarrators() {
             return;
         }
 
-        window.speechSynthesis.cancel();
+        unlock();
+        // Anything else being read (another line, a chat reply) stops first.
+        states.forEach((other, otherElement) => {
+            if (otherElement !== element && other.speaking) stopSpeech(otherElement);
+        });
         state.speaking = true;
         button.textContent = element.dataset.stopLabel;
         element.classList.add('is-speaking');
 
-        await voicesReady;
-        if (!state.speaking) return;
-
-        const utterance = new SpeechSynthesisUtterance(fullText(element));
-        utterance.lang = element.dataset.lang;
-        const voice = chooseVoice(element);
-        if (voice) utterance.voice = voice;
-        // No male voice installed for this language: deepen whatever voice is available.
-        if (!voice || !maleVoiceName(voice)) {
-            utterance.pitch = 0.3;
-            utterance.rate = 0.92;
-        }
-        utterance.onend = utterance.onerror = () => {
-            if (state.speaking) stopSpeech(element);
-        };
-
-        window.speechSynthesis.speak(utterance);
+        say(fullText(element), {
+            lang: element.dataset.lang,
+            preference: element.dataset.voicePreference,
+            onend: () => {
+                if (state.speaking) stopSpeech(element);
+            },
+        });
     }
 
     function refresh() {
@@ -228,7 +169,7 @@ function initNarrators() {
         states.set(element, { timer: null, speaking: false, active: false });
 
         const listen = element.querySelector('[data-narrator-listen]');
-        listen.hidden = !canSpeak;
+        listen.hidden = true;
         listen.addEventListener('click', () => speak(element));
         element.querySelector('[data-narrator-skip]').addEventListener('click', () => halt(element));
     });
@@ -236,23 +177,18 @@ function initNarrators() {
     // A browser can support speech synthesis in general but still ship with
     // no voice for this customer's language — reading the text with whatever
     // default voice it falls back to just produces the wrong language, so
-    // hide the control rather than mislead the customer.
-    if (canSpeak) {
-        voicesReady.then(() => {
-            narrators.forEach((element) => {
-                if (!voicesForLocale(element.dataset.lang).length) {
-                    element.querySelector('[data-narrator-listen]').hidden = true;
-                }
-            });
+    // hide the control rather than mislead the customer (unless the cloud voice covers it).
+    narrators.forEach((element) => {
+        canSpeakLocale(element.dataset.lang).then((possible) => {
+            element.querySelector('[data-narrator-listen]').hidden = !possible;
         });
-    }
+    });
 
     window.addEventListener('narrator:say', (event) => {
         const element = narrators.find(isVisible);
         if (element && event.detail?.text) say(element, event.detail.text);
     });
     window.addEventListener('hashchange', () => window.requestAnimationFrame(refresh));
-    window.addEventListener('pagehide', () => { if (canSpeak) window.speechSynthesis.cancel(); });
     window.requestAnimationFrame(refresh);
 }
 
