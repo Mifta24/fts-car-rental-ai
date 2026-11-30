@@ -50,7 +50,7 @@ class AgentPrompt
 
         Currency for all prices: {$rental->currency}. Today's date: {$today}.
 
-        {$this->uiContext($conversation)}
+        {$this->uiContext($rental, $conversation)}
         PROMPT;
     }
 
@@ -58,7 +58,7 @@ class AgentPrompt
      * Tells the model what the customer is looking at, per the scene-aware rules
      * of the product spec. Vehicle names come from the database, never the customer.
      */
-    private function uiContext(Conversation $conversation): string
+    private function uiContext(Rental $rental, Conversation $conversation): string
     {
         $scene = in_array($conversation->current_scene, Conversation::SCENES, true) ? $conversation->current_scene : 'reception';
         $vehicle = $conversation->selectedVehicle;
@@ -78,7 +78,7 @@ class AgentPrompt
             "Current scene: {$scene}",
             'Selected vehicle: '.($vehicle ? "{$vehicle->name} (slug: {$vehicle->slug})" : 'none'),
             'Selected service: '.($conversation->selectedService?->title ?? 'none'),
-            'Fleet (use these names and slugs; rates and availability still come from the tools): '.$conversation->rental->vehicles()->where('is_active', true)->orderBy('sort_order')->get()->map(fn ($vehicle) => "{$vehicle->name} ({$vehicle->slug})")->implode(', '),
+            'Fleet (use these names and slugs; rates and availability still come from the tools): '.($rental->exists ? $rental->vehicles()->where('is_active', true)->orderBy('sort_order')->get()->map(fn ($vehicle) => "{$vehicle->name} ({$vehicle->slug})")->implode(', ') : 'none'),
         ];
 
         $draft = $conversation->reservation_state;
