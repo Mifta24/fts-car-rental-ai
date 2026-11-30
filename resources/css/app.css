@@ -111,7 +111,7 @@ body[data-scene="showroom"] .stage-bg::before, .stage-opening .stage-bg::before 
 .narrator-rest { opacity: 0; }
 .narrator.is-speaking .narrator-typed::after { content: ''; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--lime); animation: narrator-caret .8s steps(1) infinite; }
 .narrator-actions { display: flex; flex: none; gap: 16px; margin-top: 14px; }
-.narrator-actions button { font-size: 13px; font-weight: 500; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; transition: color .2s; }
+.narrator-actions button { min-height: 24px; margin-block: -2px; padding-inline: 2px; font-size: 13px; font-weight: 500; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; transition: color .2s; }
 .narrator-actions button:hover { color: var(--text); }
 .narrator-actions button[hidden] { display: none; }
 @keyframes narrator-caret { 50% { opacity: 0; } }
