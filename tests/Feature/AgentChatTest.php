@@ -286,6 +286,18 @@ class AgentChatTest extends TestCase
         $this->assertStringNotContainsString('+6281234', $prompt);
     }
 
+    public function test_the_agent_knows_the_real_fleet_names_without_a_tool_call(): void
+    {
+        $this->rental->vehicles()->create(['name' => 'Hidden Van', 'slug' => 'hidden-van', 'base_price' => 1000000, 'seats' => 3, 'is_active' => false]);
+        $this->fakeReply();
+
+        $this->postJson('/demo/agent/message', ['customer_token' => $this->startConversation(), 'message' => 'Which cars do you have?'])->assertOk();
+
+        $prompt = $this->systemPromptOfLastRequest();
+        $this->assertStringContainsString('City Car (city-car)', $prompt);
+        $this->assertStringNotContainsString('Hidden Van', $prompt);
+    }
+
     public function test_unknown_vehicles_and_invalid_scenes_are_not_trusted(): void
     {
         $this->fakeReply();

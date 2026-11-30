@@ -78,6 +78,7 @@ class AgentPrompt
             "Current scene: {$scene}",
             'Selected vehicle: '.($vehicle ? "{$vehicle->name} (slug: {$vehicle->slug})" : 'none'),
             'Selected service: '.($conversation->selectedService?->title ?? 'none'),
+            'Fleet (use these names and slugs; rates and availability still come from the tools): '.$conversation->rental->vehicles()->where('is_active', true)->orderBy('sort_order')->get()->map(fn ($vehicle) => "{$vehicle->name} ({$vehicle->slug})")->implode(', '),
         ];
 
         $draft = $conversation->reservation_state;
