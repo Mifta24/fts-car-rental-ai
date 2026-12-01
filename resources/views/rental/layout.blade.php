@@ -29,7 +29,7 @@
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="stage" data-showroom data-scene="{{ $scene }}" @if($bodyStyle) style="{{ $bodyStyle }}" @endif>
+<body class="stage" data-showroom data-scene="{{ $scene }}" data-ai-character=".hero-figure, .agent-figure" @if($bodyStyle) style="{{ $bodyStyle }}" @endif>
     <a href="#content" class="skip-link">{{ $site['skip'] }}</a>
     <div class="stage-bg" aria-hidden="true"></div>
 

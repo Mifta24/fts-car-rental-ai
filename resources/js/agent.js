@@ -1,3 +1,4 @@
+import { aiState } from './ai-state';
 import { canSpeakLocale, speak as sayAloud, stop as stopVoice, unlock as unlockVoice } from './voice';
 import { interpret as interpretNav, decisiveAction, earlyDelay, perform as performNav } from './voice-nav';
 
@@ -891,6 +892,7 @@ function initAgent() {
         window.rentalSound?.play('sent');
         scrollToBottom();
         setBusy(true);
+        const endThinking = aiState.track('thinking');
 
         try {
             const data = await api(config.messageUrl, { customer_token: customerToken, message: text, ...uiContext() });
@@ -920,6 +922,7 @@ function initAgent() {
             messagesEl.appendChild(errorCard(text, err));
             endCall({ quiet: true });
         } finally {
+            endThinking();
             setBusy(false);
             scrollToBottom();
         }
