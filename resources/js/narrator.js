@@ -1,4 +1,4 @@
-import { canSpeakLocale, speak as say, stop as stopVoice, unlock } from './voice';
+import { canSpeakLocale, speak as sayAloud, stop as stopVoice, unlock } from './voice';
 
 /**
  * The AI agent introducing a scene: types the intro like speech, animates
@@ -130,7 +130,7 @@ function initNarrators() {
         button.textContent = element.dataset.stopLabel;
         element.classList.add('is-speaking');
 
-        say(fullText(element), {
+        sayAloud(fullText(element), {
             lang: element.dataset.lang,
             preference: element.dataset.voicePreference,
             onend: () => {
