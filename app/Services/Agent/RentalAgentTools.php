@@ -11,6 +11,7 @@ use App\Models\Vehicle;
 use App\Services\Reservation\BookingNotifier;
 use App\Services\Reservation\ReservationService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -161,13 +162,16 @@ class RentalAgentTools
         };
     }
 
-    private function searchKnowledge(array $input): array
+    /**
+     * Active entries in the category (or all of them) that mention the query.
+     *
+     * @return Collection<int, RentalKnowledgeItem>
+     */
+    private function matchingKnowledge(string $query, ?string $category): Collection
     {
-        $query = trim((string) ($input['query'] ?? ''));
-        $category = $input['category'] ?? null;
         $words = collect(preg_split('/\s+/', Str::lower($query)))->filter();
 
-        $items = $this->rental->knowledgeItems()
+        return $this->rental->knowledgeItems()
             ->where('is_active', true)
             ->when($category, fn ($q) => $q->where('category', $category))
             ->get()
@@ -182,6 +186,19 @@ class RentalAgentTools
                     || $words->contains(fn ($word) => Str::contains($haystack, $word));
             })
             ->take(5);
+    }
+
+    private function searchKnowledge(array $input): array
+    {
+        $query = trim((string) ($input['query'] ?? ''));
+        $category = $input['category'] ?? null;
+        $items = $this->matchingKnowledge($query, $category);
+
+        // The model often guesses the category (a pet question filed under "policies" while the
+        // entry is a FAQ); a miss inside one category is retried across all of them.
+        if ($items->isEmpty() && filled($category)) {
+            $items = $this->matchingKnowledge($query, null);
+        }
 
         if ($items->isEmpty()) {
             return [
